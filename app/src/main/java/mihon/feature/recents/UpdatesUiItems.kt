@@ -48,6 +48,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.selectedBackground
 import kotlin.time.Instant
@@ -135,6 +136,15 @@ fun GroupedUpdatesUiItem(
             showCover = isFirst,
             showMangaTitle = isFirst,
             showUpdateTime = showUpdateTime,
+            subtitle = if (isFirst && !expanded && isExpandable) {
+                pluralStringResource(
+                    MR.plurals.updates_more_chapters,
+                    remainingItems.size,
+                    remainingItems.size,
+                )
+            } else {
+                null
+            },
             trailing = if (isFirst && isExpandable) {
                 {
                     val painter = rememberAnimatedVectorPainter(
@@ -181,6 +191,7 @@ private fun ChapterRow(
     showMangaTitle: Boolean,
     showUpdateTime: Boolean,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -238,6 +249,15 @@ private fun ChapterRow(
                     secondaryTextAlpha = secondaryTextAlpha,
                     updateTime = updateTime,
                     primary = true,
+                )
+            }
+            subtitle?.let {
+                Text(
+                    text = it,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }

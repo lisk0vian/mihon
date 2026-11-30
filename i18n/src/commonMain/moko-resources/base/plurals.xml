@@ -10,6 +10,11 @@
         <item quantity="other">%1$d days ago</item>
     </plurals>
 
+    <plurals name="updates_more_chapters">
+        <item quantity="one">and %1$d more chapter</item>
+        <item quantity="other">and %1$d more chapters</item>
+    </plurals>
+
     <plurals name="upcoming_relative_time">
         <item quantity="one">Tomorrow</item>
         <item quantity="other">In %1$d days</item>
