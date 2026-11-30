@@ -70,7 +70,8 @@ internal fun LazyListScope.updatesUiItems(
             when (it) {
                 is UpdatesUiModel.Header -> "updatesHeader-${it.hashCode()}"
                 is UpdatesUiModel.Item -> "updates-${it.item.update.mangaId}-${it.item.update.chapterId}"
-                is UpdatesUiModel.Group -> "groups-${it.mangaId}-${it.groupDate}"
+                is UpdatesUiModel.Group ->
+                    "groups-${it.mangaId}-${it.groupDate}-${it.items.first().item.update.chapterId}"
             }
         },
     ) { item ->

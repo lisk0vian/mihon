@@ -540,16 +540,18 @@ class UpdatesViewModel(
         val selectionMode = selected.isNotEmpty()
 
         fun getUiModel(): List<UpdatesUiModel> {
+            fun sectionDate(update: UpdatesWithRelations) =
+                if (sortByTime) update.dateFetch else update.dateUpload ?: update.dateFetch
             val sortedItems = if (sortByTime) {
                 items
             } else {
-                items.sortedByDescending { it.update.dateUpload ?: it.update.dateFetch }
+                items.sortedByDescending { sectionDate(it.update) }
             }
             val uiModel = sortedItems
                 .map { UpdatesUiModel.Item(it) }
                 .insertSeparators { before, after ->
-                    val beforeDate = before?.item?.update?.dateFetch?.toLocalDate()
-                    val afterDate = after?.item?.update?.dateFetch?.toLocalDate()
+                    val beforeDate = before?.item?.update?.let { sectionDate(it) }?.toLocalDate()
+                    val afterDate = after?.item?.update?.let { sectionDate(it) }?.toLocalDate()
                     when {
                         beforeDate != afterDate && afterDate != null -> UpdatesUiModel.Header(afterDate)
                         // Return null to avoid adding a separator between two items.
