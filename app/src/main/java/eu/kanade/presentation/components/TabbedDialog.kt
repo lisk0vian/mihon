@@ -43,6 +43,8 @@ fun TabbedDialog(
     modifier: Modifier = Modifier,
     tabOverflowMenuContent: (@Composable ColumnScope.(() -> Unit) -> Unit)? = null,
     pagerState: PagerState = rememberPagerState { tabTitles.size },
+    animateContentSize: Boolean = true,
+    pagerModifier: Modifier = Modifier,
     content: @Composable (Int) -> Unit,
 ) {
     AdaptiveSheet(
@@ -72,7 +74,9 @@ fun TabbedDialog(
             }
 
             HorizontalPager(
-                modifier = Modifier.animateContentSize(),
+                modifier = Modifier
+                    .then(if (animateContentSize) Modifier.animateContentSize() else Modifier)
+                    .then(pagerModifier),
                 state = pagerState,
                 verticalAlignment = Alignment.Top,
                 pageContent = { page -> content(page) },
