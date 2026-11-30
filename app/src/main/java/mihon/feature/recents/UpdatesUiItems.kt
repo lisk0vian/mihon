@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,16 +20,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -218,78 +214,31 @@ private fun ChapterRow(
         }
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = update.chapterName,
-                maxLines = 1,
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalContentColor.current.copy(alpha = textAlpha),
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (showMangaTitle || readProgress != null || update.scanlator != null || updateTime != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    var textHeight by remember { mutableIntStateOf(0) }
-                    if (!update.read) {
-                        Icon(
-                            imageVector = MaterialSymbols.RoundedFilled.Circle,
-                            contentDescription = stringResource(MR.strings.unread),
-                            modifier = Modifier
-                                .height(8.dp)
-                                .padding(end = 4.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    if (update.bookmark) {
-                        Icon(
-                            imageVector = MaterialSymbols.RoundedFilled.Bookmark,
-                            contentDescription = stringResource(MR.strings.action_filter_bookmarked),
-                            modifier = Modifier.sizeIn(
-                                maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp },
-                            ),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                    }
-                    if (showMangaTitle) {
-                        Text(
-                            text = update.mangaTitle,
-                            maxLines = 1,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
-                            overflow = TextOverflow.Ellipsis,
-                            onTextLayout = { textHeight = it.size.height },
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                    }
-                    if (readProgress != null) {
-                        DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
-                        Text(
-                            text = readProgress,
-                            maxLines = 1,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    update.scanlator?.let {
-                        DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
-                        Text(
-                            text = it,
-                            maxLines = 1,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    updateTime?.let {
-                        DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
-                        Text(
-                            text = it,
-                            maxLines = 1,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
-                        )
-                    }
-                }
+            if (showMangaTitle) {
+                Text(
+                    text = update.mangaTitle,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LocalContentColor.current.copy(alpha = textAlpha),
+                    overflow = TextOverflow.Ellipsis,
+                )
+                ChapterMetaRow(
+                    update = update,
+                    readProgress = readProgress,
+                    textAlpha = textAlpha,
+                    secondaryTextAlpha = secondaryTextAlpha,
+                    updateTime = updateTime,
+                    primary = false,
+                )
+            } else {
+                ChapterMetaRow(
+                    update = update,
+                    readProgress = readProgress,
+                    textAlpha = textAlpha,
+                    secondaryTextAlpha = secondaryTextAlpha,
+                    updateTime = updateTime,
+                    primary = true,
+                )
             }
         }
 
@@ -301,6 +250,78 @@ private fun ChapterRow(
             downloadProgressProvider = downloadProgressProvider,
             onClick = { onDownloadChapter?.invoke(it) },
         )
+    }
+}
+
+@Composable
+private fun ChapterMetaRow(
+    update: UpdatesWithRelations,
+    readProgress: String?,
+    textAlpha: Float,
+    secondaryTextAlpha: Float,
+    updateTime: String?,
+    primary: Boolean,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!update.read) {
+            Icon(
+                imageVector = MaterialSymbols.RoundedFilled.Circle,
+                contentDescription = stringResource(MR.strings.unread),
+                modifier = Modifier
+                    .height(8.dp)
+                    .padding(end = 4.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (update.bookmark) {
+            Icon(
+                imageVector = MaterialSymbols.RoundedFilled.Bookmark,
+                contentDescription = stringResource(MR.strings.action_filter_bookmarked),
+                modifier = Modifier.height(12.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.width(2.dp))
+        }
+        Text(
+            text = update.chapterName,
+            maxLines = 1,
+            style = if (primary) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+            color = LocalContentColor.current.copy(alpha = textAlpha),
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (readProgress != null) {
+            DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
+            Text(
+                text = readProgress,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        update.scanlator?.let {
+            DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
+            Text(
+                text = it,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        updateTime?.let {
+            DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
+            Text(
+                text = it,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
+            )
+        }
     }
 }
 
