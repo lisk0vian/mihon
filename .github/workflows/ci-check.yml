@@ -28,5 +28,12 @@ jobs:
       - name: Compile and test
         run: ./gradlew :app:compileDebugKotlin testDebugUnitTest verifySqlDelightMigration
 
-      - name: Build release
-        run: ./gradlew assembleRelease -Pdist=ci
+      - name: Build test APK
+        run: ./gradlew assembleFoss
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mihon-test-apk
+          path: app/build/outputs/apk/foss/*.apk
+          if-no-files-found: error
