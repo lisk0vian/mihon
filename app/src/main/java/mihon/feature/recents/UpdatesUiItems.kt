@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,8 +30,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.TimeFormat
+import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ChapterDownloadIndicator
 import eu.kanade.presentation.manga.components.DotSeparatorText
@@ -39,6 +44,7 @@ import eu.kanade.presentation.updates.UpdatesUiModel
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
+import eu.kanade.tachiyomi.util.lang.toTimestampString
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -51,6 +57,7 @@ import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.selectedBackground
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 @Composable
@@ -201,7 +208,7 @@ private fun ChapterRow(
     val haptic = LocalHapticFeedback.current
     val textAlpha = if (update.read) DISABLED_ALPHA else 1f
     val secondaryTextAlpha = textAlpha.coerceAtMost(SECONDARY_ALPHA)
-    val updateTime = if (showUpdateTime) update.dateUpload.toTimeString() else null
+    val updateTime = if (showUpdateTime) update.dateUpload.toUpdateTimeText() else null
 
     Row(
         modifier = modifier
@@ -280,59 +287,60 @@ private fun ChapterMetaRow(
     updateTime: String?,
     primary: Boolean,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (!update.read) {
-            Icon(
-                imageVector = MaterialSymbols.RoundedFilled.Circle,
-                contentDescription = stringResource(MR.strings.unread),
-                modifier = Modifier
-                    .height(8.dp)
-                    .padding(end = 4.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-        if (update.bookmark) {
-            Icon(
-                imageVector = MaterialSymbols.RoundedFilled.Bookmark,
-                contentDescription = stringResource(MR.strings.action_filter_bookmarked),
-                modifier = Modifier.height(12.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(modifier = Modifier.width(2.dp))
-        }
-        Text(
-            text = update.chapterName,
-            maxLines = 1,
-            style = if (primary) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
-            color = LocalContentColor.current.copy(alpha = textAlpha),
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        if (readProgress != null) {
-            DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (!update.read) {
+                Icon(
+                    imageVector = MaterialSymbols.RoundedFilled.Circle,
+                    contentDescription = stringResource(MR.strings.unread),
+                    modifier = Modifier
+                        .height(8.dp)
+                        .padding(end = 4.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (update.bookmark) {
+                Icon(
+                    imageVector = MaterialSymbols.RoundedFilled.Bookmark,
+                    contentDescription = stringResource(MR.strings.action_filter_bookmarked),
+                    modifier = Modifier.height(12.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.width(2.dp))
+            }
             Text(
-                text = readProgress,
+                text = update.chapterName,
                 maxLines = 1,
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                style = if (primary) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                color = LocalContentColor.current.copy(alpha = textAlpha),
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-        update.scanlator?.let {
-            DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
-            Text(
-                text = it,
-                maxLines = 1,
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (readProgress != null) {
+                DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
+                Text(
+                    text = readProgress,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            update.scanlator?.let {
+                DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
+                Text(
+                    text = it,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
         updateTime?.let {
-            DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
             Text(
                 text = it,
                 maxLines = 1,
@@ -343,7 +351,17 @@ private fun ChapterMetaRow(
     }
 }
 
-private fun Instant?.toTimeString(): String? {
-    val time = this?.toLocalDateTime(TimeZone.currentSystemDefault())?.time ?: return null
-    return "%02d:%02d".format(time.hour, time.minute)
+@Composable
+private fun Instant?.toUpdateTimeText(): String? {
+    this ?: return null
+    val zone = TimeZone.currentSystemDefault()
+    val dateTime = toLocalDateTime(zone)
+    if (dateTime.date != Clock.System.now().toLocalDateTime(zone).date) {
+        return relativeDateText(dateTime.date)
+    }
+    val locale = LocalLocale.current
+    val formatter = remember(locale) {
+        UiPreferences.timeFormat(TimeFormat.HOURS_12, locale.platformLocale, is24HourSystem = false)
+    }
+    return toTimestampString(formatter)
 }
