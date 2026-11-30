@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -51,7 +50,6 @@ fun UpdatesSettingsDialog(
             stringResource(MR.strings.action_display),
         ),
         animateContentSize = false,
-        pagerModifier = Modifier.height(360.dp),
     ) { page ->
         Column(
             modifier = Modifier
