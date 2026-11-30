@@ -50,6 +50,8 @@ internal fun UpdatesLastUpdatedHeader(
 internal fun LazyListScope.updatesUiItems(
     uiModels: List<UpdatesUiModel>,
     selectionMode: Boolean,
+    showUpdateTime: Boolean,
+    collapseGrouped: Boolean,
     onUpdateSelected: (UpdatesItem, Boolean, Boolean) -> Unit,
     onClickCover: (UpdatesItem) -> Unit,
     onClickUpdate: (UpdatesItem) -> Unit,
@@ -109,6 +111,7 @@ internal fun LazyListScope.updatesUiItems(
                     }.takeIf { !selectionMode },
                     downloadStateProvider = updatesItem.downloadStateProvider,
                     downloadProgressProvider = updatesItem.downloadProgressProvider,
+                    showUpdateTime = showUpdateTime,
                 )
             }
 
@@ -121,6 +124,8 @@ internal fun LazyListScope.updatesUiItems(
                     onClickCover = { onClickCover(item.items.first().item).takeIf { !selectionMode } },
                     onClickUpdate = onClickUpdate,
                     onDownloadChapter = onDownloadChapter,
+                    collapseGrouped = collapseGrouped,
+                    showUpdateTime = showUpdateTime,
                 )
             }
         }

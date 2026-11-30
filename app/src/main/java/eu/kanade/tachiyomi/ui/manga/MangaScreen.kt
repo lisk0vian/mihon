@@ -6,20 +6,25 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,6 +47,7 @@ import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.presentation.manga.EditCoverAction
 import eu.kanade.presentation.manga.MangaScreen
 import eu.kanade.presentation.manga.components.DeleteChaptersDialog
+import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.manga.components.MangaCoverDialog
 import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.manga.components.SetIntervalDialog
@@ -54,6 +60,7 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSearchEvent
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.launchOrToast
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
@@ -75,6 +82,8 @@ import mihon.core.navigation.Navigator
 import mihon.core.navigation.TrackInfoDialogRoute
 import mihon.core.navigation.WebViewRoute
 import mihon.feature.migration.dialog.MigrateMangaDialog
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Close
 import mihon.presentation.core.util.isTabletUi
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
@@ -305,16 +314,26 @@ fun MangaScreen(
     }
 
     if (showEditMetadataDialog) {
+        val coverViewModel =
+            assistedMetroViewModel<MangaCoverViewModel, MangaCoverViewModel.Factory> {
+                create(mangaId = mangaId)
+            }
         EditMangaMetadataDialog(
             manga = successState.manga,
             onDismissRequest = { showEditMetadataDialog = false },
-            onSave = { title, author, artist, description, genre, status ->
+            onSave = { title, author, artist, description, genre, status, readingMode ->
                 viewModel.updateMetadata(title, author, artist, description, genre, status)
+                readingMode?.let(viewModel::setReadingMode)
                 showEditMetadataDialog = false
             },
             onReset = {
                 viewModel.updateMetadata(null, null, null, null, null, null)
                 showEditMetadataDialog = false
+            },
+            onResetCover = { coverViewModel.deleteCustomCover(context) },
+            onEditCategories = {
+                showEditMetadataDialog = false
+                viewModel.showChangeCategoryDialog()
             },
         )
     }
@@ -333,8 +352,10 @@ fun MangaScreen(
 private fun EditMangaMetadataDialog(
     manga: Manga,
     onDismissRequest: () -> Unit,
-    onSave: (String?, String?, String?, String?, List<String>?, Long?) -> Unit,
+    onSave: (String?, String?, String?, String?, List<String>?, Long?, ReadingMode?) -> Unit,
     onReset: () -> Unit,
+    onResetCover: () -> Unit,
+    onEditCategories: () -> Unit,
 ) {
     var title by remember(manga.id) { mutableStateOf(manga.customTitle ?: manga.title) }
     var author by remember(manga.id) { mutableStateOf(manga.customAuthor ?: manga.author.orEmpty()) }
@@ -342,20 +363,49 @@ private fun EditMangaMetadataDialog(
     var description by remember(manga.id) {
         mutableStateOf(manga.customDescription ?: manga.description.orEmpty())
     }
-    var genre by remember(manga.id) {
-        mutableStateOf((manga.customGenre ?: manga.genre).orEmpty().joinToString(", "))
+    val tags = remember(manga.id) {
+        mutableStateListOf<String>().apply { addAll(manga.customGenre ?: manga.genre.orEmpty()) }
     }
+    var newTag by remember { mutableStateOf("") }
     var status by remember(manga.id) { mutableStateOf(manga.customStatus) }
     var statusMenuExpanded by remember { mutableStateOf(false) }
+    var readingMode by remember(manga.id) {
+        mutableStateOf(ReadingMode.fromPreference(manga.viewerFlags.toInt()))
+    }
+    var readingModeChanged by remember { mutableStateOf(false) }
+    var typeMenuExpanded by remember { mutableStateOf(false) }
+
+    fun addTags() {
+        newTag.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .forEach { tag ->
+                if (tag !in tags) tags.add(tag)
+            }
+        newTag = ""
+    }
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(text = stringResource(MR.strings.action_edit_metadata)) },
+        title = { Text(text = stringResource(MR.strings.action_edit)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    MangaCover.Book(
+                        modifier = Modifier.height(140.dp),
+                        data = manga,
+                    )
+                }
+                TextButton(
+                    onClick = onResetCover,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Text(text = stringResource(MR.strings.metadata_reset_cover))
+                }
+
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -381,12 +431,7 @@ private fun EditMangaMetadataDialog(
                     minLines = 3,
                     maxLines = 6,
                 )
-                OutlinedTextField(
-                    value = genre,
-                    onValueChange = { genre = it },
-                    label = { Text(text = stringResource(MR.strings.metadata_genre)) },
-                    singleLine = true,
-                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -420,21 +465,97 @@ private fun EditMangaMetadataDialog(
                         }
                     }
                 }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(text = stringResource(MR.strings.metadata_type))
+                    Box {
+                        TextButton(onClick = { typeMenuExpanded = true }) {
+                            Text(text = stringResource(metadataTypeLabel(readingMode)))
+                        }
+                        DropdownMenu(
+                            expanded = typeMenuExpanded,
+                            onDismissRequest = { typeMenuExpanded = false },
+                        ) {
+                            metadataTypes.forEach { (label, mode) ->
+                                DropdownMenuItem(
+                                    text = { Text(text = stringResource(label)) },
+                                    onClick = {
+                                        readingMode = mode
+                                        readingModeChanged = true
+                                        typeMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    tags.forEach { tag ->
+                        FilterChip(
+                            selected = true,
+                            onClick = { tags.remove(tag) },
+                            label = { Text(text = tag) },
+                            trailingIcon = {
+                                Icon(
+                                    imageVector = MaterialSymbols.Rounded.Close,
+                                    contentDescription = null,
+                                )
+                            },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = newTag,
+                        onValueChange = { newTag = it },
+                        label = { Text(text = stringResource(MR.strings.metadata_add_tag)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { addTags() }) {
+                        Text(text = stringResource(MR.strings.action_add))
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    TextButton(
+                        onClick = {
+                            tags.clear()
+                            tags.addAll(manga.genre.orEmpty())
+                        },
+                    ) {
+                        Text(text = stringResource(MR.strings.metadata_reset_tags))
+                    }
+                    TextButton(onClick = onEditCategories) {
+                        Text(text = stringResource(MR.strings.categories))
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    val normalizedGenre = genre.split(",")
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() }
                     onSave(
                         title.trim().takeIf { it.isNotEmpty() && it != manga.title },
                         author.trim().takeIf { it.isNotEmpty() && it != manga.author },
                         artist.trim().takeIf { it.isNotEmpty() && it != manga.artist },
                         description.trim().takeIf { it.isNotEmpty() && it != manga.description },
-                        normalizedGenre.takeIf { it != manga.genre.orEmpty() },
+                        tags.toList().takeIf { it != manga.genre.orEmpty() },
                         status.takeIf { it != manga.status },
+                        readingMode.takeIf { readingModeChanged },
                     )
                 },
             ) {
@@ -463,6 +584,20 @@ private val mangaStatuses = listOf(
     SManga.CANCELLED.toLong(),
     SManga.ON_HIATUS.toLong(),
 )
+
+private val metadataTypes = listOf(
+    MR.strings.metadata_type_manga to ReadingMode.RIGHT_TO_LEFT,
+    MR.strings.metadata_type_webtoon to ReadingMode.WEBTOON,
+    MR.strings.metadata_type_comic to ReadingMode.LEFT_TO_RIGHT,
+)
+
+private fun metadataTypeLabel(readingMode: ReadingMode): dev.icerock.moko.resources.StringResource {
+    return when (readingMode) {
+        ReadingMode.WEBTOON -> MR.strings.metadata_type_webtoon
+        ReadingMode.LEFT_TO_RIGHT -> MR.strings.metadata_type_comic
+        else -> MR.strings.metadata_type_manga
+    }
+}
 
 @Composable
 private fun mangaStatusLabel(status: Long): String {

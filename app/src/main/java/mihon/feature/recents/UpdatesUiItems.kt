@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +42,8 @@ import eu.kanade.presentation.updates.UpdatesUiModel
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.updates.UpdatesItem
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.Bookmark
 import mihon.icons.materialsymbols.roundedfilled.Circle
@@ -51,6 +54,7 @@ import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.selectedBackground
+import kotlin.time.Instant
 
 @Composable
 fun UpdatesUiItem(
@@ -64,10 +68,129 @@ fun UpdatesUiItem(
     // Download Indicator
     downloadStateProvider: () -> Download.State,
     downloadProgressProvider: () -> Int,
+    showUpdateTime: Boolean,
     modifier: Modifier = Modifier,
+) {
+    ChapterRow(
+        update = update,
+        selected = selected,
+        readProgress = readProgress,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onClickCover = onClickCover,
+        onDownloadChapter = onDownloadChapter,
+        downloadStateProvider = downloadStateProvider,
+        downloadProgressProvider = downloadProgressProvider,
+        showCover = true,
+        showMangaTitle = true,
+        showUpdateTime = showUpdateTime,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun GroupedUpdatesUiItem(
+    modifier: Modifier = Modifier,
+    updateModelItems: List<UpdatesUiModel.Item>,
+    selectionMode: Boolean,
+    onUpdateSelected: (UpdatesItem, Boolean, Boolean) -> Unit,
+    onClickCover: (() -> Unit)?,
+    onClickUpdate: (UpdatesItem) -> Unit,
+    onDownloadChapter: (List<UpdatesItem>, ChapterDownloadAction) -> Unit,
+    collapseGrouped: Boolean,
+    showUpdateTime: Boolean,
+) {
+    val haptic = LocalHapticFeedback.current
+    var expanded by rememberSaveable { mutableStateOf(!collapseGrouped) }
+
+    val firstItem = updateModelItems.first().item
+    val remainingItems = updateModelItems.drop(1)
+    val isExpandable = remainingItems.isNotEmpty()
+
+    val chapterRow: @Composable (UpdatesUiModel.Item, Boolean) -> Unit = { modelItem, isFirst ->
+        val item = modelItem.item
+        ChapterRow(
+            update = item.update,
+            selected = item.selected,
+            readProgress = item.update.lastPageRead.takeIf { !item.update.read && it > 0L }
+                ?.let { stringResource(MR.strings.chapter_progress, it + 1) },
+            onClick = {
+                when {
+                    selectionMode -> onUpdateSelected(item, !item.selected, false)
+                    else -> onClickUpdate(item)
+                }
+            },
+            onLongClick = {
+                if (isFirst) {
+                    updateModelItems.forEach {
+                        onUpdateSelected(it.item, !it.item.selected, true)
+                    }
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                } else {
+                    onUpdateSelected(item, !item.selected, true)
+                }
+            },
+            onClickCover = if (isFirst) onClickCover else null,
+            onDownloadChapter = { action: ChapterDownloadAction ->
+                onDownloadChapter(listOf(item), action)
+            }.takeIf { !selectionMode },
+            downloadStateProvider = item.downloadStateProvider,
+            downloadProgressProvider = item.downloadProgressProvider,
+            showCover = isFirst,
+            showMangaTitle = isFirst,
+            showUpdateTime = showUpdateTime,
+            trailing = if (isFirst && isExpandable) {
+                {
+                    val painter = rememberAnimatedVectorPainter(
+                        AnimatedImageVector.animatedVectorResource(R.drawable.animated_caret_flip),
+                        !expanded,
+                    )
+                    IconButton(onClick = { expanded = !expanded }) {
+                        Icon(
+                            painter = painter,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            contentDescription = stringResource(
+                                if (expanded) MR.strings.action_collapse else MR.strings.action_expand,
+                            ),
+                        )
+                    }
+                }
+            } else {
+                null
+            },
+        )
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        chapterRow(updateModelItems.first(), true)
+        if (expanded) {
+            remainingItems.forEach { chapterRow(it, false) }
+        }
+    }
+}
+
+@Composable
+private fun ChapterRow(
+    update: UpdatesWithRelations,
+    selected: Boolean,
+    readProgress: String?,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onClickCover: (() -> Unit)?,
+    onDownloadChapter: ((ChapterDownloadAction) -> Unit)?,
+    // Download Indicator
+    downloadStateProvider: () -> Download.State,
+    downloadProgressProvider: () -> Int,
+    showCover: Boolean,
+    showMangaTitle: Boolean,
+    showUpdateTime: Boolean,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val textAlpha = if (update.read) DISABLED_ALPHA else 1f
+    val secondaryTextAlpha = textAlpha.coerceAtMost(SECONDARY_ALPHA)
+    val updateTime = if (showUpdateTime) update.dateUpload.toTimeString() else null
 
     Row(
         modifier = modifier
@@ -83,249 +206,94 @@ fun UpdatesUiItem(
             .padding(horizontal = MaterialTheme.padding.medium, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MangaCover.Book(
-            modifier = Modifier.width(36.dp),
-            data = update.coverData,
-            onClick = onClickCover,
-        )
+        if (showCover) {
+            MangaCover.Book(
+                modifier = Modifier.width(36.dp),
+                data = update.coverData,
+                onClick = onClickCover,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+        } else {
+            Spacer(modifier = Modifier.width(48.dp))
+        }
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 12.dp),
-        ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = update.mangaTitle,
+                text = update.chapterName,
                 maxLines = 1,
                 style = MaterialTheme.typography.bodyMedium,
                 color = LocalContentColor.current.copy(alpha = textAlpha),
                 overflow = TextOverflow.Ellipsis,
             )
-
-            ChapterLine(
-                update = update,
-                readProgress = readProgress,
-                textAlpha = textAlpha,
-            )
-        }
-
-        ChapterDownloadIndicator(
-            enabled = onDownloadChapter != null,
-            modifier = Modifier.padding(start = 4.dp),
-            downloadStateProvider = downloadStateProvider,
-            downloadProgressProvider = downloadProgressProvider,
-            onClick = { onDownloadChapter?.invoke(it) },
-        )
-    }
-}
-
-@Composable
-fun GroupedUpdatesUiItem(
-    modifier: Modifier = Modifier,
-    updateModelItems: List<UpdatesUiModel.Item>,
-    selectionMode: Boolean,
-    onUpdateSelected: (UpdatesItem, Boolean, Boolean) -> Unit,
-    onClickCover: (() -> Unit)?,
-    onClickUpdate: (UpdatesItem) -> Unit,
-    onDownloadChapter: (List<UpdatesItem>, ChapterDownloadAction) -> Unit,
-) {
-    val haptic = LocalHapticFeedback.current
-    val textAlpha = if (updateModelItems.all { it.item.update.read }) DISABLED_ALPHA else 1f
-
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val firstItem = updateModelItems.first().item
-    val firstUpdate = firstItem.update
-    val remainingItems = updateModelItems.drop(1)
-    val isExpandable = remainingItems.size > 1
-
-    val chapterItem: @Composable (UpdatesUiModel.Item) -> Unit = { modelItem ->
-        val item = modelItem.item
-        GroupedChapterItem(
-            update = item.update,
-            selected = item.selected,
-            readProgress = item.update.lastPageRead.takeIf { !item.update.read && it > 0L }
-                ?.let { stringResource(MR.strings.chapter_progress, it + 1) },
-            onClick = {
-                when {
-                    selectionMode -> onUpdateSelected(item, !item.selected, false)
-                    else -> onClickUpdate(item)
+            if (showMangaTitle || readProgress != null || update.scanlator != null || updateTime != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    var textHeight by remember { mutableIntStateOf(0) }
+                    if (!update.read) {
+                        Icon(
+                            imageVector = MaterialSymbols.RoundedFilled.Circle,
+                            contentDescription = stringResource(MR.strings.unread),
+                            modifier = Modifier
+                                .height(8.dp)
+                                .padding(end = 4.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (update.bookmark) {
+                        Icon(
+                            imageVector = MaterialSymbols.RoundedFilled.Bookmark,
+                            contentDescription = stringResource(MR.strings.action_filter_bookmarked),
+                            modifier = Modifier.sizeIn(
+                                maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp },
+                            ),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                    }
+                    if (showMangaTitle) {
+                        Text(
+                            text = update.mangaTitle,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
+                            overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { textHeight = it.size.height },
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
+                    if (readProgress != null) {
+                        DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
+                        Text(
+                            text = readProgress,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    update.scanlator?.let {
+                        DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
+                        Text(
+                            text = it,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    updateTime?.let {
+                        DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
+                        Text(
+                            text = it,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
+                        )
+                    }
                 }
-            },
-            onLongClick = { onUpdateSelected(item, !item.selected, true) },
-            onDownloadChapter = { action: ChapterDownloadAction ->
-                onDownloadChapter(listOf(item), action)
-            }.takeIf { !selectionMode },
-            downloadStateProvider = item.downloadStateProvider,
-            downloadProgressProvider = item.downloadProgressProvider,
-        )
-    }
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = { if (isExpandable) expanded = !expanded },
-                    onLongClick = {
-                        updateModelItems.forEach {
-                            onUpdateSelected(it.item, !it.item.selected, true)
-                        }
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (isExpandable) expanded = true
-                    },
-                )
-                .padding(horizontal = MaterialTheme.padding.medium, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MangaCover.Book(
-                modifier = Modifier.width(36.dp),
-                data = firstUpdate.coverData,
-                onClick = onClickCover,
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp),
-            ) {
-                Text(
-                    text = firstUpdate.mangaTitle,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LocalContentColor.current.copy(alpha = textAlpha),
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = stringResource(MR.strings.new_chapters_count, updateModelItems.size),
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = LocalContentColor.current.copy(alpha = textAlpha.coerceAtMost(SECONDARY_ALPHA)),
-                )
-            }
-            if (isExpandable) {
-                val painter = rememberAnimatedVectorPainter(
-                    AnimatedImageVector.animatedVectorResource(R.drawable.animated_caret_flip),
-                    !expanded,
-                )
-                Icon(
-                    painter = painter,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    contentDescription = stringResource(
-                        if (expanded) MR.strings.action_collapse else MR.strings.action_expand,
-                    ),
-                )
             }
         }
 
-        chapterItem(updateModelItems.first())
-        if (expanded || !isExpandable) {
-            remainingItems.forEach { chapterItem(it) }
-        }
-    }
-}
-
-@Composable
-private fun ChapterLine(
-    update: UpdatesWithRelations,
-    readProgress: String?,
-    textAlpha: Float,
-    modifier: Modifier = Modifier,
-) {
-    val secondaryTextAlpha = textAlpha.coerceAtMost(SECONDARY_ALPHA)
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        var textHeight by remember { mutableIntStateOf(0) }
-        if (!update.read) {
-            Icon(
-                imageVector = MaterialSymbols.RoundedFilled.Circle,
-                contentDescription = stringResource(MR.strings.unread),
-                modifier = Modifier
-                    .height(8.dp)
-                    .padding(end = 4.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        }
-        if (update.bookmark) {
-            Icon(
-                imageVector = MaterialSymbols.RoundedFilled.Bookmark,
-                contentDescription = stringResource(MR.strings.action_filter_bookmarked),
-                modifier = Modifier.sizeIn(
-                    maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp },
-                ),
-                tint = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(modifier = Modifier.width(2.dp))
-        }
-        Text(
-            text = update.chapterName,
-            maxLines = 1,
-            style = MaterialTheme.typography.bodySmall,
-            color = LocalContentColor.current.copy(alpha = textAlpha),
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { textHeight = it.size.height },
-            modifier = Modifier.weight(weight = 1f, fill = false),
-        )
-        if (readProgress != null) {
-            DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
-            Text(
-                text = readProgress,
-                maxLines = 1,
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        update.scanlator?.let {
-            DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
-            Text(
-                text = it,
-                maxLines = 1,
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun GroupedChapterItem(
-    update: UpdatesWithRelations,
-    selected: Boolean,
-    readProgress: String?,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    onDownloadChapter: ((ChapterDownloadAction) -> Unit)?,
-    // Download Indicator
-    downloadStateProvider: () -> Download.State,
-    downloadProgressProvider: () -> Int,
-    modifier: Modifier = Modifier,
-) {
-    val haptic = LocalHapticFeedback.current
-    val textAlpha = if (update.read) DISABLED_ALPHA else 1f
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .selectedBackground(selected)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = {
-                    onLongClick()
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                },
-            )
-            .padding(start = 48.dp, end = MaterialTheme.padding.medium, top = 2.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ChapterLine(
-            update = update,
-            readProgress = readProgress,
-            textAlpha = textAlpha,
-            modifier = Modifier.weight(1f),
-        )
+        trailing?.invoke()
         ChapterDownloadIndicator(
             enabled = onDownloadChapter != null,
             modifier = Modifier.padding(start = 4.dp),
@@ -334,4 +302,9 @@ private fun GroupedChapterItem(
             onClick = { onDownloadChapter?.invoke(it) },
         )
     }
+}
+
+private fun Instant?.toTimeString(): String? {
+    val time = this?.toLocalDateTime(TimeZone.currentSystemDefault())?.time ?: return null
+    return "%02d:%02d".format(time.hour, time.minute)
 }
