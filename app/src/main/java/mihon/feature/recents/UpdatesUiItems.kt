@@ -5,6 +5,7 @@ package mihon.feature.recents
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,9 +13,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -137,7 +138,12 @@ fun GroupedUpdatesUiItem(
             showUpdateTime = showUpdateTime,
             trailing = if (isFirst && isExpandable) {
                 {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .clickable { expanded = !expanded }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         if (!expanded) {
                             Text(
                                 text = "+${remainingItems.size}",
@@ -150,15 +156,14 @@ fun GroupedUpdatesUiItem(
                             AnimatedImageVector.animatedVectorResource(R.drawable.animated_caret_flip),
                             !expanded,
                         )
-                        IconButton(onClick = { expanded = !expanded }) {
-                            Icon(
-                                painter = painter,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                contentDescription = stringResource(
-                                    if (expanded) MR.strings.action_collapse else MR.strings.action_expand,
-                                ),
-                            )
-                        }
+                        Icon(
+                            painter = painter,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            contentDescription = stringResource(
+                                if (expanded) MR.strings.action_collapse else MR.strings.action_expand,
+                            ),
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             } else {
@@ -252,7 +257,10 @@ private fun ChapterRow(
             }
         }
 
-        trailing?.invoke()
+        trailing?.let {
+            Spacer(modifier = Modifier.width(8.dp))
+            it()
+        }
         ChapterDownloadIndicator(
             enabled = onDownloadChapter != null,
             modifier = Modifier.padding(start = 4.dp),
