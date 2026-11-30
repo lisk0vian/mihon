@@ -2,6 +2,11 @@ name: CI Check
 
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch to check
+        required: false
+        default: main
 
 jobs:
   build:
@@ -10,6 +15,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/setup-java@v4
         with:
