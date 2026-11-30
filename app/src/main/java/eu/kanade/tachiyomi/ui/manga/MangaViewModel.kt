@@ -100,6 +100,7 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.manga.interactor.SetMangaChapterFlags
+import tachiyomi.domain.manga.interactor.UpdateMangaMetadata
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 import tachiyomi.domain.manga.model.applyFilter
@@ -135,6 +136,7 @@ class MangaViewModel(
     private val setReadStatus: SetReadStatus,
     private val updateChapter: UpdateChapter,
     private val updateManga: UpdateManga,
+    private val updateMangaMetadata: UpdateMangaMetadata,
     private val getCategories: GetCategories,
     private val getTracks: GetTracks,
     private val addTracks: AddTracks,
@@ -1070,6 +1072,27 @@ class MangaViewModel(
 
     fun dismissDialog() {
         dialog.value = null
+    }
+
+    fun updateMetadata(
+        title: String?,
+        author: String?,
+        artist: String?,
+        description: String?,
+        genre: List<String>?,
+        status: Long?,
+    ) {
+        viewModelScope.launch {
+            updateMangaMetadata(
+                mangaId = mangaId,
+                title = title,
+                author = author,
+                artist = artist,
+                description = description,
+                genre = genre,
+                status = status,
+            )
+        }
     }
 
     fun showDeleteChapterDialog(chapters: List<Chapter>) {

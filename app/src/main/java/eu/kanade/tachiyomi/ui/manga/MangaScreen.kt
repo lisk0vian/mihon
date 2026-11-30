@@ -3,17 +3,32 @@ package eu.kanade.tachiyomi.ui.manga
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
@@ -34,6 +49,7 @@ import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.isLocalOrStub
+import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSearchEvent
 import eu.kanade.tachiyomi.ui.home.TabEvent
@@ -63,6 +79,8 @@ import mihon.presentation.core.util.isTabletUi
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
 
 @Composable
@@ -102,6 +120,9 @@ fun MangaScreen(
             }
         }
     }
+
+    var showScanlatorsDialog by remember { mutableStateOf(false) }
+    var showEditMetadataDialog by remember { mutableStateOf(false) }
 
     MangaScreen(
         state = successState,
@@ -165,6 +186,7 @@ fun MangaScreen(
             navigator.push(MigrationConfigRoute(successState.manga.id))
         }.takeIf { successState.manga.favorite },
         onEditNotesClicked = { navigator.push(MangaNotesRoute(mangaId = successState.manga.id)) },
+        onEditMetadataClicked = { showEditMetadataDialog = true },
         onMultiBookmarkClicked = viewModel::bookmarkChapters,
         onMultiMarkAsReadClicked = viewModel::markChaptersRead,
         onMarkPreviousAsReadClicked = viewModel::markPreviousChapterRead,
@@ -174,8 +196,6 @@ fun MangaScreen(
         onAllChapterSelected = viewModel::toggleAllSelection,
         onInvertSelection = viewModel::invertSelection,
     )
-
-    var showScanlatorsDialog by remember { mutableStateOf(false) }
 
     val onDismissRequest = { viewModel.dismissDialog() }
     when (val dialog = successState.dialog) {
@@ -272,6 +292,7 @@ fun MangaScreen(
                 LoadingScreen(Modifier.systemBarsPadding())
             }
         }
+
         is MangaViewModel.Dialog.SetFetchInterval -> {
             SetIntervalDialog(
                 interval = dialog.manga.fetchInterval,
@@ -283,6 +304,21 @@ fun MangaScreen(
         }
     }
 
+    if (showEditMetadataDialog) {
+        EditMangaMetadataDialog(
+            manga = successState.manga,
+            onDismissRequest = { showEditMetadataDialog = false },
+            onSave = { title, author, artist, description, genre, status ->
+                viewModel.updateMetadata(title, author, artist, description, genre, status)
+                showEditMetadataDialog = false
+            },
+            onReset = {
+                viewModel.updateMetadata(null, null, null, null, null, null)
+                showEditMetadataDialog = false
+            },
+        )
+    }
+
     if (showScanlatorsDialog) {
         ScanlatorFilterDialog(
             availableScanlators = successState.availableScanlators,
@@ -290,6 +326,155 @@ fun MangaScreen(
             onDismissRequest = { showScanlatorsDialog = false },
             onConfirm = viewModel::setExcludedScanlators,
         )
+    }
+}
+
+@Composable
+private fun EditMangaMetadataDialog(
+    manga: Manga,
+    onDismissRequest: () -> Unit,
+    onSave: (String?, String?, String?, String?, List<String>?, Long?) -> Unit,
+    onReset: () -> Unit,
+) {
+    var title by remember(manga.id) { mutableStateOf(manga.customTitle ?: manga.title) }
+    var author by remember(manga.id) { mutableStateOf(manga.customAuthor ?: manga.author.orEmpty()) }
+    var artist by remember(manga.id) { mutableStateOf(manga.customArtist ?: manga.artist.orEmpty()) }
+    var description by remember(manga.id) {
+        mutableStateOf(manga.customDescription ?: manga.description.orEmpty())
+    }
+    var genre by remember(manga.id) {
+        mutableStateOf((manga.customGenre ?: manga.genre).orEmpty().joinToString(", "))
+    }
+    var status by remember(manga.id) { mutableStateOf(manga.customStatus) }
+    var statusMenuExpanded by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text(text = stringResource(MR.strings.action_edit_metadata)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(text = stringResource(MR.strings.title)) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = author,
+                    onValueChange = { author = it },
+                    label = { Text(text = stringResource(MR.strings.author)) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = artist,
+                    onValueChange = { artist = it },
+                    label = { Text(text = stringResource(MR.strings.artist)) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text(text = stringResource(MR.strings.metadata_description)) },
+                    minLines = 3,
+                    maxLines = 6,
+                )
+                OutlinedTextField(
+                    value = genre,
+                    onValueChange = { genre = it },
+                    label = { Text(text = stringResource(MR.strings.metadata_genre)) },
+                    singleLine = true,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(text = stringResource(MR.strings.status))
+                    Box {
+                        TextButton(onClick = { statusMenuExpanded = true }) {
+                            Text(text = mangaStatusLabel(status ?: manga.status))
+                        }
+                        DropdownMenu(
+                            expanded = statusMenuExpanded,
+                            onDismissRequest = { statusMenuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(text = stringResource(MR.strings.metadata_source)) },
+                                onClick = {
+                                    status = null
+                                    statusMenuExpanded = false
+                                },
+                            )
+                            mangaStatuses.forEach { value ->
+                                DropdownMenuItem(
+                                    text = { Text(text = mangaStatusLabel(value)) },
+                                    onClick = {
+                                        status = value
+                                        statusMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val normalizedGenre = genre.split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                    onSave(
+                        title.trim().takeIf { it.isNotEmpty() && it != manga.title },
+                        author.trim().takeIf { it.isNotEmpty() && it != manga.author },
+                        artist.trim().takeIf { it.isNotEmpty() && it != manga.artist },
+                        description.trim().takeIf { it.isNotEmpty() && it != manga.description },
+                        normalizedGenre.takeIf { it != manga.genre.orEmpty() },
+                        status.takeIf { it != manga.status },
+                    )
+                },
+            ) {
+                Text(text = stringResource(MR.strings.action_save))
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onDismissRequest) {
+                    Text(text = stringResource(MR.strings.action_cancel))
+                }
+                TextButton(onClick = onReset) {
+                    Text(text = stringResource(MR.strings.action_reset))
+                }
+            }
+        },
+    )
+}
+
+private val mangaStatuses = listOf(
+    SManga.UNKNOWN.toLong(),
+    SManga.ONGOING.toLong(),
+    SManga.COMPLETED.toLong(),
+    SManga.LICENSED.toLong(),
+    SManga.PUBLISHING_FINISHED.toLong(),
+    SManga.CANCELLED.toLong(),
+    SManga.ON_HIATUS.toLong(),
+)
+
+@Composable
+private fun mangaStatusLabel(status: Long): String {
+    return when (status) {
+        SManga.UNKNOWN.toLong() -> stringResource(MR.strings.unknown)
+        SManga.ONGOING.toLong() -> stringResource(MR.strings.ongoing)
+        SManga.COMPLETED.toLong() -> stringResource(MR.strings.completed)
+        SManga.LICENSED.toLong() -> stringResource(MR.strings.licensed)
+        SManga.PUBLISHING_FINISHED.toLong() -> stringResource(MR.strings.publishing_finished)
+        SManga.CANCELLED.toLong() -> stringResource(MR.strings.cancelled)
+        SManga.ON_HIATUS.toLong() -> stringResource(MR.strings.on_hiatus)
+        else -> stringResource(MR.strings.unknown)
     }
 }
 
@@ -317,7 +502,7 @@ private fun openMangaInWebView(navigator: Navigator, manga_: Manga?, source_: So
         navigator.push(
             WebViewRoute(
                 url = url,
-                initialTitle = manga_?.title,
+                initialTitle = manga_?.customTitle ?: manga_?.title,
                 sourceId = source_?.id,
             ),
         )

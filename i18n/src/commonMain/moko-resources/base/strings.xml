@@ -146,6 +146,12 @@
     <string name="action_move_to_bottom">Move to bottom</string>
     <string name="action_move_to_bottom_all_for_series">Move series to bottom</string>
     <string name="action_notes">Notes</string>
+    <string name="action_custom_title">Custom title</string>
+    <string name="action_edit_metadata">Edit metadata</string>
+    <string name="metadata_description">Description</string>
+    <string name="metadata_genre">Genre</string>
+    <string name="metadata_source">Source</string>
+    <string name="action_original_title">Original Title</string>
     <string name="action_edit_notes">Edit notes</string>
     <string name="action_install">Install</string>
     <string name="action_share">Share</string>
