@@ -26,4 +26,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Compile and test
-        run: ./gradlew :app:compileDebugKotlin testDebugUnitTest verifySqlDelightMigration assembleRelease -Pdist=ci
+        run: ./gradlew :app:compileDebugKotlin testDebugUnitTest verifySqlDelightMigration
+
+      - name: Build release
+        run: ./gradlew assembleRelease -Pdist=ci
