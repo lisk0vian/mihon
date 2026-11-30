@@ -2,29 +2,18 @@
 // Copyright NGB-Was-Taken, Apache-2.0
 package mihon.feature.recents
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -43,10 +32,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ChapterDownloadIndicator
 import eu.kanade.presentation.manga.components.DotSeparatorText
@@ -64,7 +50,6 @@ import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.clickableNoIndication
 import tachiyomi.presentation.core.util.selectedBackground
 
 @Composable
@@ -83,116 +68,54 @@ fun UpdatesUiItem(
 ) {
     val haptic = LocalHapticFeedback.current
     val textAlpha = if (update.read) DISABLED_ALPHA else 1f
-    val secondaryTextAlpha = textAlpha.coerceAtMost(SECONDARY_ALPHA)
 
-    ElevatedCard(
+    Row(
         modifier = modifier
-            .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small)
+            .fillMaxWidth()
+            .selectedBackground(selected)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {
                     onLongClick()
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 },
-            ),
+            )
+            .padding(horizontal = MaterialTheme.padding.medium, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
+        MangaCover.Book(
+            modifier = Modifier.width(36.dp),
+            data = update.coverData,
+            onClick = onClickCover,
+        )
+
+        Column(
             modifier = Modifier
-                .selectedBackground(selected)
-                .padding(MaterialTheme.padding.medium),
-            verticalAlignment = Alignment.CenterVertically,
+                .weight(1f)
+                .padding(start = 12.dp),
         ) {
-            MangaCover.Book(
-                modifier = Modifier.width(40.dp),
-                data = update.coverData,
-                onClick = onClickCover,
+            Text(
+                text = update.mangaTitle,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalContentColor.current.copy(alpha = textAlpha),
+                overflow = TextOverflow.Ellipsis,
             )
 
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = MaterialTheme.padding.medium)
-                    .weight(1f),
-            ) {
-                Text(
-                    text = update.mangaTitle,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = LocalContentColor.current.copy(alpha = textAlpha),
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        var textHeight by remember { mutableIntStateOf(0) }
-                        if (!update.read) {
-                            Icon(
-                                imageVector = MaterialSymbols.RoundedFilled.Circle,
-                                contentDescription = stringResource(MR.strings.unread),
-                                modifier = Modifier
-                                    .height(8.dp)
-                                    .padding(end = 4.dp),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        if (update.bookmark) {
-                            Icon(
-                                imageVector = MaterialSymbols.RoundedFilled.Bookmark,
-                                contentDescription = stringResource(MR.strings.action_filter_bookmarked),
-                                modifier = Modifier.sizeIn(
-                                    maxHeight = with(LocalDensity.current) {
-                                        textHeight.toDp() - 2.dp
-                                    },
-                                ),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Spacer(modifier = Modifier.width(2.dp))
-                        }
-                        Text(
-                            text = update.chapterName,
-                            maxLines = 1,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = LocalContentColor.current.copy(alpha = textAlpha),
-                            overflow = TextOverflow.Ellipsis,
-                            onTextLayout = { textHeight = it.size.height },
-                            modifier = Modifier.weight(weight = 1f, fill = false),
-                        )
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = relativeDateText(update.dateUpload),
-                            maxLines = 1,
-                            color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
-                        )
-                        if (readProgress != null) {
-                            DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
-                            Text(
-                                text = readProgress,
-                                maxLines = 1,
-                                color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        update.scanlator?.let {
-                            DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
-                            Text(
-                                text = it,
-                                maxLines = 1,
-                                color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-
-            ChapterDownloadIndicator(
-                enabled = onDownloadChapter != null,
-                modifier = Modifier.padding(start = 4.dp),
-                downloadStateProvider = downloadStateProvider,
-                downloadProgressProvider = downloadProgressProvider,
-                onClick = { onDownloadChapter?.invoke(it) },
+            ChapterLine(
+                update = update,
+                readProgress = readProgress,
+                textAlpha = textAlpha,
             )
         }
+
+        ChapterDownloadIndicator(
+            enabled = onDownloadChapter != null,
+            modifier = Modifier.padding(start = 4.dp),
+            downloadStateProvider = downloadStateProvider,
+            downloadProgressProvider = downloadProgressProvider,
+            onClick = { onDownloadChapter?.invoke(it) },
+        )
     }
 }
 
@@ -210,10 +133,10 @@ fun GroupedUpdatesUiItem(
     val textAlpha = if (updateModelItems.all { it.item.update.read }) DISABLED_ALPHA else 1f
 
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val isExpandable = updateModelItems.size > 2
-
     val firstItem = updateModelItems.first().item
     val firstUpdate = firstItem.update
+    val remainingItems = updateModelItems.drop(1)
+    val isExpandable = remainingItems.size > 1
 
     val chapterItem: @Composable (UpdatesUiModel.Item) -> Unit = { modelItem ->
         val item = modelItem.item
@@ -237,163 +160,132 @@ fun GroupedUpdatesUiItem(
         )
     }
 
-    val divider: @Composable (Dp) -> Unit = { padding ->
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = padding),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = SECONDARY_ALPHA),
-        )
-    }
-
-    ElevatedCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small)
-            .combinedClickable(
-                onClick = { if (isExpandable) expanded = !expanded },
-                onLongClick = {
-                    updateModelItems.forEach {
-                        onUpdateSelected(it.item, !it.item.selected, true)
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    }
-                    if (isExpandable) expanded = true
-                },
-            ),
-    ) {
-        Column(
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = MaterialTheme.padding.medium, bottom = MaterialTheme.padding.small),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = MaterialTheme.padding.medium),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MangaCover.Book(
-                    modifier = Modifier.width(40.dp),
-                    data = firstUpdate.coverData,
-                    onClick = onClickCover,
-                )
-                Column(
-                    modifier = Modifier
-                        .padding(start = MaterialTheme.padding.medium)
-                        .weight(1f),
-                ) {
-                    Text(
-                        text = firstUpdate.mangaTitle,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LocalContentColor.current.copy(alpha = textAlpha),
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = stringResource(MR.strings.new_chapters_count, updateModelItems.size),
-                        maxLines = 1,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LocalContentColor.current.copy(alpha = textAlpha.coerceAtMost(SECONDARY_ALPHA)),
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(MaterialTheme.padding.small))
-            chapterItem(updateModelItems.first())
-
-            val remainingItems = updateModelItems.drop(1)
-            if (remainingItems.size > 1) {
-                AnimatedContent(
-                    targetState = expanded,
-                    transitionSpec = {
-                        if (targetState) {
-                            (fadeIn() + expandVertically()) togetherWith (fadeOut())
-                        } else {
-                            fadeIn() togetherWith (fadeOut() + shrinkVertically())
-                        } using SizeTransform(clip = false)
+                .combinedClickable(
+                    onClick = { if (isExpandable) expanded = !expanded },
+                    onLongClick = {
+                        updateModelItems.forEach {
+                            onUpdateSelected(it.item, !it.item.selected, true)
+                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (isExpandable) expanded = true
                     },
-                ) { isExpanded ->
-                    if (isExpanded) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            remainingItems.forEach {
-                                divider(12.dp)
-                                chapterItem(it)
-                            }
-
-                            divider(0.dp)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        horizontal = MaterialTheme.padding.medium,
-                                        vertical = MaterialTheme.padding.small,
-                                    )
-                                    .clickableNoIndication { expanded = false },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val offset by animateDpAsState(
-                                    targetValue = (-4).dp,
-                                )
-                                val painter = rememberAnimatedVectorPainter(
-                                    AnimatedImageVector.animatedVectorResource(R.drawable.animated_caret_flip),
-                                    false,
-                                )
-                                Icon(
-                                    painter = painter,
-                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = SECONDARY_ALPHA),
-                                    contentDescription = stringResource(MR.strings.action_collapse),
-                                    modifier = Modifier.offset { IntOffset(x = 0, y = offset.roundToPx()) },
-                                )
-                                Spacer(modifier = Modifier.width(MaterialTheme.padding.extraSmall))
-                                Text(
-                                    text = stringResource(MR.strings.action_collapse),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary.copy(
-                                        alpha = SECONDARY_ALPHA,
-                                    ),
-                                )
-                            }
-                        }
-                    } else {
-                        divider(0.dp)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    horizontal = MaterialTheme.padding.medium,
-                                    vertical = MaterialTheme.padding.small,
-                                )
-                                .clickableNoIndication { expanded = true },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val offset by animateDpAsState(
-                                targetValue = 0.dp,
-                            )
-                            val painter = rememberAnimatedVectorPainter(
-                                AnimatedImageVector.animatedVectorResource(R.drawable.animated_caret_flip),
-                                true,
-                            )
-                            Icon(
-                                painter = painter,
-                                tint = MaterialTheme.colorScheme.primary.copy(alpha = SECONDARY_ALPHA),
-                                contentDescription = stringResource(MR.strings.action_expand),
-                                modifier = Modifier.offset { IntOffset(x = 0, y = offset.roundToPx()) },
-                            )
-                            Spacer(modifier = Modifier.width(MaterialTheme.padding.extraSmall))
-                            Text(
-                                text = stringResource(MR.strings.action_expand),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary.copy(
-                                    alpha = SECONDARY_ALPHA,
-                                ),
-                            )
-                        }
-                    }
-                }
-            } else {
-                remainingItems.first().let {
-                    divider(12.dp)
-                    chapterItem(it)
-                }
+                )
+                .padding(horizontal = MaterialTheme.padding.medium, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MangaCover.Book(
+                modifier = Modifier.width(36.dp),
+                data = firstUpdate.coverData,
+                onClick = onClickCover,
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp),
+            ) {
+                Text(
+                    text = firstUpdate.mangaTitle,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LocalContentColor.current.copy(alpha = textAlpha),
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(MR.strings.new_chapters_count, updateModelItems.size),
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalContentColor.current.copy(alpha = textAlpha.coerceAtMost(SECONDARY_ALPHA)),
+                )
             }
+            if (isExpandable) {
+                val painter = rememberAnimatedVectorPainter(
+                    AnimatedImageVector.animatedVectorResource(R.drawable.animated_caret_flip),
+                    !expanded,
+                )
+                Icon(
+                    painter = painter,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    contentDescription = stringResource(
+                        if (expanded) MR.strings.action_collapse else MR.strings.action_expand,
+                    ),
+                )
+            }
+        }
+
+        chapterItem(updateModelItems.first())
+        if (expanded || !isExpandable) {
+            remainingItems.forEach { chapterItem(it) }
+        }
+    }
+}
+
+@Composable
+private fun ChapterLine(
+    update: UpdatesWithRelations,
+    readProgress: String?,
+    textAlpha: Float,
+    modifier: Modifier = Modifier,
+) {
+    val secondaryTextAlpha = textAlpha.coerceAtMost(SECONDARY_ALPHA)
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        var textHeight by remember { mutableIntStateOf(0) }
+        if (!update.read) {
+            Icon(
+                imageVector = MaterialSymbols.RoundedFilled.Circle,
+                contentDescription = stringResource(MR.strings.unread),
+                modifier = Modifier
+                    .height(8.dp)
+                    .padding(end = 4.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (update.bookmark) {
+            Icon(
+                imageVector = MaterialSymbols.RoundedFilled.Bookmark,
+                contentDescription = stringResource(MR.strings.action_filter_bookmarked),
+                modifier = Modifier.sizeIn(
+                    maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp },
+                ),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.width(2.dp))
+        }
+        Text(
+            text = update.chapterName,
+            maxLines = 1,
+            style = MaterialTheme.typography.bodySmall,
+            color = LocalContentColor.current.copy(alpha = textAlpha),
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { textHeight = it.size.height },
+            modifier = Modifier.weight(weight = 1f, fill = false),
+        )
+        if (readProgress != null) {
+            DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
+            Text(
+                text = readProgress,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        update.scanlator?.let {
+            DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
+            Text(
+                text = it,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -413,7 +305,7 @@ private fun GroupedChapterItem(
 ) {
     val haptic = LocalHapticFeedback.current
     val textAlpha = if (update.read) DISABLED_ALPHA else 1f
-    val secondaryTextAlpha = textAlpha.coerceAtMost(SECONDARY_ALPHA)
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -425,78 +317,18 @@ private fun GroupedChapterItem(
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 },
             )
-            .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small),
+            .padding(start = 48.dp, end = MaterialTheme.padding.medium, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
+        ChapterLine(
+            update = update,
+            readProgress = readProgress,
+            textAlpha = textAlpha,
             modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    var textHeight by remember { mutableIntStateOf(0) }
-                    if (!update.read) {
-                        Icon(
-                            imageVector = MaterialSymbols.RoundedFilled.Circle,
-                            contentDescription = stringResource(MR.strings.unread),
-                            modifier = Modifier
-                                .height(8.dp)
-                                .padding(end = 4.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    if (update.bookmark) {
-                        Icon(
-                            imageVector = MaterialSymbols.RoundedFilled.Bookmark,
-                            contentDescription = stringResource(MR.strings.action_filter_bookmarked),
-                            modifier = Modifier.sizeIn(
-                                maxHeight = with(LocalDensity.current) {
-                                    textHeight.toDp() - 2.dp
-                                },
-                            ),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                    }
-                    Text(
-                        text = update.chapterName,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = LocalContentColor.current.copy(alpha = textAlpha),
-                        overflow = TextOverflow.Ellipsis,
-                        onTextLayout = { textHeight = it.size.height },
-                        modifier = Modifier.weight(weight = 1f, fill = false),
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = relativeDateText(update.dateUpload),
-                        maxLines = 1,
-                        color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
-                    )
-                    if (readProgress != null) {
-                        DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
-                        Text(
-                            text = readProgress,
-                            maxLines = 1,
-                            color = LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    update.scanlator?.let {
-                        DotSeparatorText(modifier = Modifier.alpha(secondaryTextAlpha))
-                        Text(
-                            text = it,
-                            maxLines = 1,
-                            color = LocalContentColor.current.copy(alpha = secondaryTextAlpha),
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
+        )
         ChapterDownloadIndicator(
             enabled = onDownloadChapter != null,
+            modifier = Modifier.padding(start = 4.dp),
             downloadStateProvider = downloadStateProvider,
             downloadProgressProvider = downloadProgressProvider,
             onClick = { onDownloadChapter?.invoke(it) },

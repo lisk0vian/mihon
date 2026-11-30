@@ -143,14 +143,14 @@ fun MangaToolbar(
                     }
                     add(
                         AppBar.OverflowAction(
-                            title = stringResource(MR.strings.action_notes),
-                            onClick = onClickEditNotes,
+                            title = stringResource(MR.strings.action_edit_metadata),
+                            onClick = onClickEditMetadata,
                         ),
                     )
                     add(
                         AppBar.OverflowAction(
-                            title = stringResource(MR.strings.action_edit_metadata),
-                            onClick = onClickEditMetadata,
+                            title = stringResource(MR.strings.action_notes),
+                            onClick = onClickEditNotes,
                         ),
                     )
                 },
