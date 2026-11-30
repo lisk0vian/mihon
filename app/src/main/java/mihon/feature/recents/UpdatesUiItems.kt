@@ -209,7 +209,7 @@ private fun ChapterRow(
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 },
             )
-            .padding(horizontal = MaterialTheme.padding.medium, vertical = 6.dp),
+            .padding(horizontal = MaterialTheme.padding.medium, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showCover) {
