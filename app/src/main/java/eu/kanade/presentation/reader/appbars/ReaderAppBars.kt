@@ -148,34 +148,6 @@ fun ReaderAppBars(
         Modifier
     }
 
-    // The middle of the overlay sits over the reader page. While the menu is visible, vertical
-    // drags there open or close the chapter sheet, since that's where users naturally start them.
-    // Taps are forwarded to the viewer so its tap zones keep working.
-    val pageDragModifier = if (visible) {
-        Modifier
-            .pointerInput(chapterPanelExpanded) {
-                detectVerticalDragGestures { change, dragAmount ->
-                    if (dragAmount < 0f && !chapterPanelExpanded) {
-                        change.consume()
-                        onChapterPanelExpandedChange(true)
-                    } else if (dragAmount > 0f && chapterPanelExpanded) {
-                        change.consume()
-                        onChapterPanelExpandedChange(false)
-                    }
-                }
-            }
-            .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    val size = size
-                    if (size.width > 0 && size.height > 0) {
-                        onPageTap(Offset(offset.x / size.width, offset.y / size.height))
-                    }
-                }
-            }
-    } else {
-        Modifier
-    }
-
     Column(modifier = Modifier.fillMaxHeight()) {
         AnimatedVisibility(
             visible = visible,
