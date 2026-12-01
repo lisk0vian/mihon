@@ -894,6 +894,7 @@
     <string name="extensionStoresScreen.deleteStore.body">¿Seguro que quieres quitar el listado de extensiones «%1$s» (%2$s)?</string>
     <string name="pref_webtoon_vertical_navigator_on_left">Ubicar la interfaz de navegación en el margen izquierdo</string>
     <string name="action_group_chapter_updates">Agrupar capítulos por entrada</string>
+    <string name="action_compact_updates">Vista compacta</string>
     <string name="action_show_update_time">Mostrar la hora de la actualización</string>
     <string name="action_sort_by_time">Ordenar por tiempo</string>
     <string name="action_collapse_grouped_chapters">Contraer los capítulos agrupados</string>
