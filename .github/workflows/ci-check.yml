@@ -1,6 +1,9 @@
 name: CI Check
 
 on:
+  push:
+    branches:
+      - ci/reader-chapter-list
   workflow_dispatch:
     inputs:
       ref:
