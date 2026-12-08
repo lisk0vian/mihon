@@ -28,11 +28,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Compile and test
-        run: ./gradlew :app:compileDebugKotlin testDebugUnitTest verifySqlDelightMigration
-
-      - name: Build test APK
-        run: ./gradlew assembleFoss
+      - name: Build and test
+        run: ./gradlew :app:compileDebugKotlin testDebugUnitTest verifySqlDelightMigration assembleFoss
+        env:
+          MIHON_CI_TEST: true
 
       - name: Upload arm64 APK
         uses: actions/upload-artifact@v4
@@ -40,6 +39,7 @@ jobs:
           name: mihon-test-apk-arm64
           path: app/build/outputs/apk/foss/*arm64-v8a*.apk
           if-no-files-found: error
+          compression-level: 0
 
       - name: Upload armv7 APK
         uses: actions/upload-artifact@v4
@@ -47,6 +47,7 @@ jobs:
           name: mihon-test-apk-armv7
           path: app/build/outputs/apk/foss/*armeabi-v7a*.apk
           if-no-files-found: error
+          compression-level: 0
 
       - name: Upload universal APK
         uses: actions/upload-artifact@v4
@@ -54,3 +55,4 @@ jobs:
           name: mihon-test-apk-universal
           path: app/build/outputs/apk/foss/*universal*.apk
           if-no-files-found: error
+          compression-level: 0
