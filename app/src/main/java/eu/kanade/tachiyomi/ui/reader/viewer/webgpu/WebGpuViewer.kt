@@ -817,11 +817,9 @@ open class WebGpuViewer(
                 activity.onViewerTap(offset)
             }
 
-            onLongTap = { point ->
+            onLongTap = { _ ->
                 if (activity.viewModel.state.value.menuVisible || general.longTapEnabled) {
-                    (currentPage as? ViewerReaderPage)?.let {
-                        activity.onPageLongTap(it.page, point.x > viewerState.width / 2f)
-                    }
+                    (currentPage as? ViewerReaderPage)?.let { activity.onPageLongTap(it.page) }
                 }
             }
         }
