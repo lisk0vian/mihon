@@ -91,6 +91,12 @@ android {
 
             applicationIdSuffix = ".foss"
 
+            // R8 is most of the CI build time and a test APK doesn't need it
+            if (System.getenv("MIHON_CI_TEST").toBoolean()) {
+                isMinifyEnabled = false
+                isShrinkResources = false
+            }
+
             matchingFallbacks.addAll(commonMatchingFallbacks)
         }
         create("nightly") {
