@@ -1,5 +1,6 @@
 package tachiyomi.data
 
+import android.util.Log
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 
@@ -17,17 +18,16 @@ internal object LegacyTestMigration {
 
     @Synchronized
     fun repair(connection: SQLiteConnection) {
-        if (connection.queryLong("PRAGMA user_version") != OLD_TEST_VERSION) return
-        if (connection.queryLong("SELECT count(*) FROM pragma_table_info('manga') WHERE name = 'remote_alt_titles'") !=
-            0L
-        ) {
-            return
-        }
-        if (connection.queryLong("SELECT count(*) FROM pragma_table_info('manga') WHERE name = 'user_custom_title'") ==
-            0L
-        ) {
-            return
-        }
+        val version = connection.queryLong("PRAGMA user_version")
+        val hasNewSchema =
+            connection.queryLong("SELECT count(*) FROM pragma_table_info('manga') WHERE name = 'remote_alt_titles'") !=
+                0L
+        val hasCustomColumns =
+            connection.queryLong("SELECT count(*) FROM pragma_table_info('manga') WHERE name = 'user_custom_title'") !=
+                0L
+        Log.i("LegacyTestMigration", "version=$version newSchema=$hasNewSchema custom=$hasCustomColumns")
+        if (version != OLD_TEST_VERSION || hasNewSchema || !hasCustomColumns) return
+        Log.i("LegacyTestMigration", "repairing old test database")
 
         connection.execSQL("PRAGMA foreign_keys = OFF")
         connection.execSQL("BEGIN IMMEDIATE")
