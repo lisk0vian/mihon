@@ -41,6 +41,7 @@ object DatabaseBindings {
                 override fun createConnection(name: String): SQLiteConnection {
                     return driver.open(name).apply {
                         execSQL("PRAGMA busy_timeout = 3000")
+                        LegacyTestMigration.repair(this)
                     }
                 }
             },
