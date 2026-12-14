@@ -1,33 +1,32 @@
 package tachiyomi.data
 
-import android.util.Log
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 
 /**
- * Test-only repair for databases left at schema version 22 by an older test/all build.
+ * Test-only repair for databases left at schema version 23 by an older test/all build.
  *
- * That build used version 22 for the custom metadata columns before upstream's Tachiyomix 1.7
- * migration was rebased in as version 22. The old database therefore has the old schema plus
- * custom columns, so the real migration 23 failed with a duplicate column. This rebuilds the
- * tables with migration 22, applies migration 23, and keeps the old custom metadata values.
+ * That build used migration 22 for the custom metadata columns before upstream's Tachiyomix 1.7
+ * migration was rebased in as migration 22. The old database therefore has the old schema plus
+ * custom columns, so migration 23 failed with a duplicate column. This rebuilds the tables with
+ * migration 22, applies migration 23, and keeps the old custom metadata values.
  */
 internal object LegacyTestMigration {
-    private const val OLD_TEST_VERSION = 22L
-    private const val CURRENT_VERSION = 23L
+    private const val OLD_TEST_VERSION = 23L
 
     @Synchronized
     fun repair(connection: SQLiteConnection) {
-        val version = connection.queryLong("PRAGMA user_version")
-        val hasNewSchema =
-            connection.queryLong("SELECT count(*) FROM pragma_table_info('manga') WHERE name = 'remote_alt_titles'") !=
-                0L
-        val hasCustomColumns =
-            connection.queryLong("SELECT count(*) FROM pragma_table_info('manga') WHERE name = 'user_custom_title'") !=
-                0L
-        Log.i("LegacyTestMigration", "version=$version newSchema=$hasNewSchema custom=$hasCustomColumns")
-        if (version != OLD_TEST_VERSION || hasNewSchema || !hasCustomColumns) return
-        Log.i("LegacyTestMigration", "repairing old test database")
+        if (connection.queryLong("PRAGMA user_version") != OLD_TEST_VERSION) return
+        if (connection.queryLong("SELECT count(*) FROM pragma_table_info('manga') WHERE name = 'remote_alt_titles'") !=
+            0L
+        ) {
+            return
+        }
+        if (connection.queryLong("SELECT count(*) FROM pragma_table_info('manga') WHERE name = 'user_custom_title'") ==
+            0L
+        ) {
+            return
+        }
 
         connection.execSQL("PRAGMA foreign_keys = OFF")
         connection.execSQL("BEGIN IMMEDIATE")
@@ -51,7 +50,7 @@ internal object LegacyTestMigration {
                 """.trimIndent(),
             )
             connection.execSQL("DROP TABLE legacy_custom_metadata")
-            connection.execSQL("PRAGMA user_version = $CURRENT_VERSION")
+            connection.execSQL("PRAGMA user_version = ${Database.Schema.version}")
             connection.execSQL("COMMIT")
         } catch (e: Throwable) {
             runCatching { connection.execSQL("ROLLBACK") }
